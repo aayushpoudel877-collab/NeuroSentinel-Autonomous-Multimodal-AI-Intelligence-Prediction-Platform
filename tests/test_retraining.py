@@ -9,7 +9,8 @@ def test_retraining_manager_lifecycle(tmp_path):
     job=manager.plan("demo",{"retrain":True,"reasons":["drift_threshold_exceeded"]})
     assert job.status=="queued"
     assert manager.start(job.job_id).status=="running"
-    candidate=manager.mark_candidate(job.job_id,"2",artifact_uri="models/demo-2.bin",metrics={"f1":0.91},run_id="run-1")
+    artifact=tmp_path/"demo-2.bin"; artifact.write_bytes(b"model")
+    candidate=manager.mark_candidate(job.job_id,"2",artifact_uri=str(artifact),metrics={"f1":0.91},run_id="run-1")
     assert candidate.status=="candidate_ready"
     manager.register_candidate(job.job_id)
     assert registry.get("demo","2").parent_version=="1"

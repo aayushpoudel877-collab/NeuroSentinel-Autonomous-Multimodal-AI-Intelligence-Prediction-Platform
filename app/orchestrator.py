@@ -5,6 +5,7 @@ from app.models.vision import VisionClassifier
 from app.models.fusion import MultimodalFusion
 from app.monitoring.drift import DriftDetector
 from app.monitoring.health import HealthMonitor
+from time import perf_counter
 from app.monitoring.metrics import InferenceMetrics
 from app.monitoring.events import MonitoringEventStore
 from app.monitoring.policy import RetrainingDecision,RetrainingPolicy
@@ -44,6 +45,11 @@ class NeuroSentinelOrchestrator:
     def health(self):
         base=self.health_monitor.snapshot(len(self.registry.list())); base["serving"]=self.serving_health(); base["monitoring_events"]=len(self.events.recent(100)); base["training_schedules"]=len(self.training.scheduler.list()); return base
     def metrics(self): return self.inference_metrics.snapshot()
+    def infer(self,route,*args):
+        started=perf_counter(); failed=False
+        try: return self.serving.infer(route,*args)
+        except Exception: failed=True; raise
+        finally: self.inference_metrics.observe(route,perf_counter()-started,failed)
     def benchmark(self): return run_tabular_benchmark().to_dict()
     def evaluate_retraining(self,model,reference,current,recent_retrain_count=0):
         record=self.registry.get(model); drift=self.drift.compare(reference,current); decision=self.retraining_decision.evaluate(drift["drift_score"],self.inference_metrics.calls,self.inference_metrics.errors,recent_retrain_count); decision["model"]=model; decision["current_version"]=record.version

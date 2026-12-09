@@ -26,3 +26,20 @@ def test_fusion_and_drift():
     drift=client.post("/v1/drift",json={"reference":[1,2,3,4,5,6,7,8],"current":[2,3,4,5,6,7,8,9]})
     assert drift.status_code==200
     assert "drift_score" in drift.json()
+
+
+def test_inference_is_counted_and_results_are_sensible():
+    before=client.get("/metrics").json()["calls"]
+    text=client.post("/v1/text/analyze",json={"text":"The new release is fantastic and customers love it"}).json()
+    anomaly=client.post("/v1/anomaly",json={"values":[10,11,10,12,95,11,10,12,11]}).json()
+    assert text["label"]=="positive"
+    assert anomaly["anomalies"]==[4]
+    after=client.get("/metrics").json()
+    assert after["calls"]==before+2 and after["by_model"]["text"]>=1
+
+
+def test_dashboard_is_served_and_bad_images_are_rejected():
+    page=client.get("/")
+    assert page.status_code==200 and "NeuroSentinel" in page.text
+    bad=client.post("/v1/vision/classify",files={"file":("x.png",b"not an image","image/png")})
+    assert bad.status_code==422
