@@ -21,7 +21,7 @@ class TrainingControlPlane:
     def _run_forecast_pipeline(self,job:Any,values:list[float],window:int=6)->dict[str,Any]: return self.forecast_pipeline.run(job,values,window)
     def run_forecast(self,model:str,values:list[float],window:int=6)->dict[str,Any]:
         record=self.registry.get(model)
-        if record.task!="time-series": raise ValueError(f"forecast pipeline is not registered for task: {record.task}")
+        if record.task!="time-series": raise ValueError(f"forecast retraining requires a time-series model; {model} is registered for task: {record.task}")
         job=self.retraining.plan(model,{"retrain":True,"reasons":["manual_or_scheduled_execution"]})
         candidate=self.retraining.execute(job.job_id,lambda current:self.pipelines.get("forecast-ridge").runner(current,values,window))
         registered=self.retraining.register_candidate(candidate.job_id)

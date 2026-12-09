@@ -41,7 +41,7 @@ Interactive API documentation is exposed by FastAPI at /docs when the service is
 
 ## Local development
 
-Create a Python 3.11 environment, install requirements.txt, then run uvicorn app.main:app --reload. Run pytest -q for the test suite and python -m app.cli demo for the CLI demonstration.
+Create a Python 3.11 environment, install requirements.txt, then run uvicorn app.main:app --reload, and open http://localhost:8000 for the dashboard. Run pytest -q for the test suite and python -m app.cli demo for the CLI demonstration.
 
 ## Research roadmap
 

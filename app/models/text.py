@@ -1,8 +1,8 @@
 import re
 from collections import Counter
 
-POSITIVE = {"good","great","excellent","success","successful","happy","safe","improve","improved","positive","strong","efficient"}
-NEGATIVE = {"bad","poor","failure","failed","sad","unsafe","risk","danger","negative","weak","slow","problem"}
+POSITIVE = {"good","great","excellent","success","successful","happy","safe","improve","improved","improvement","positive","strong","efficient","love","loved","like","fantastic","amazing","awesome","wonderful","best","better","reliable","fast","easy","pleased","satisfied","recommend"}
+NEGATIVE = {"bad","poor","failure","failed","sad","unsafe","risk","danger","negative","weak","slow","problem","hate","hated","terrible","awful","worst","worse","broken","bug","crash","crashed","angry","disappointed","useless","difficult","expensive","late"}
 
 class TextAnalyzer:
     def analyze(self, text: str):

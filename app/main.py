@@ -1,10 +1,18 @@
+from pathlib import Path
 from fastapi import FastAPI,UploadFile,File,HTTPException,Depends
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from PIL import UnidentifiedImageError
 from app.schemas import TextRequest,ForecastRequest,AnomalyRequest,FusionRequest,DriftRequest,PromotionRequest,RetrainingRequest,RetrainingPlanRequest,RetrainingCandidateRequest,ForecastTrainingRequest,CandidateEvaluationRequest,TrainingScheduleRequest,ChallengerEvaluationRequest
 from app.orchestrator import NeuroSentinelOrchestrator
 from app.security.auth import require_api_key
 
 app=FastAPI(title="NeuroSentinel",version="1.0.0",description="Multimodal AI intelligence and prediction platform")
 engine=NeuroSentinelOrchestrator()
+app.mount("/dashboard",StaticFiles(directory=Path(__file__).resolve().parent.parent/"dashboard",html=True),name="dashboard")
+
+@app.get("/",include_in_schema=False)
+def root(): return RedirectResponse("/dashboard/")
 
 @app.get("/health")
 def health(): return engine.health()
@@ -81,7 +89,9 @@ def evaluate_challenger(request:ChallengerEvaluationRequest,_=Depends(require_ap
     except ValueError as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @app.get("/v1/training/pipelines")
-def training_pipelines(_=Depends(require_api_key)): return engine.training.list_pipelines()\n\n@app.get("/v1/training/schedules/due")
+def training_pipelines(_=Depends(require_api_key)): return engine.training.list_pipelines()
+
+@app.get("/v1/training/schedules/due")
 def due_training_schedules(_=Depends(require_api_key)): return engine.training.due_schedules()
 
 @app.get("/v1/training/schedules")
@@ -102,16 +112,17 @@ def run_training_schedule(schedule_id:str,request:ForecastTrainingRequest,_=Depe
 @app.get("/v1/benchmark")
 def benchmark(): return engine.benchmark()
 @app.post("/v1/text/analyze")
-def analyze_text(request:TextRequest,_=Depends(require_api_key)): return engine.text.analyze(request.text)
+def analyze_text(request:TextRequest,_=Depends(require_api_key)): return engine.infer("text",request.text)
 @app.post("/v1/forecast")
-def forecast(request:ForecastRequest,_=Depends(require_api_key)): return engine.forecast.predict(request.values,request.horizon)
+def forecast(request:ForecastRequest,_=Depends(require_api_key)): return engine.infer("forecast",request.values,request.horizon)
 @app.post("/v1/anomaly")
-def anomaly(request:AnomalyRequest,_=Depends(require_api_key)): return engine.anomaly.detect(request.values)
+def anomaly(request:AnomalyRequest,_=Depends(require_api_key)): return engine.infer("anomaly",request.values)
 @app.post("/v1/fusion")
-def fusion(request:FusionRequest,_=Depends(require_api_key)): return engine.fusion.combine(request.signals)
+def fusion(request:FusionRequest,_=Depends(require_api_key)): return engine.fusion.combine([s.model_dump() for s in request.signals])
 @app.post("/v1/drift")
 def drift(request:DriftRequest,_=Depends(require_api_key)): return engine.drift.compare(request.reference,request.current)
 @app.post("/v1/vision/classify")
 async def classify_image(file:UploadFile=File(...),_=Depends(require_api_key)):
     if not file.content_type or not file.content_type.startswith("image/"): raise HTTPException(415,"An image file is required")
-    return engine.vision.classify(await file.read())
+    try: return engine.infer("vision",await file.read())
+    except UnidentifiedImageError as exc: raise HTTPException(422,"The file is not a readable image") from exc
